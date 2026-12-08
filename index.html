@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gym Flipbook</title>
+<meta name="description" content="Draw a move in 8 frames around a loop, snap a photo, watch it move. Fenway High PE.">
+<style>
+:root{--ink:#16181d;--soft:#5f6670;--line:#e2e5ea;--panel:#f3f5f8;--blue:#1f5fa8;--blue2:#e8f0fb;--coral:#ff6a4d;--red:#c8261c}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:22px max(4vw,14px) 48px}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header svg{flex:none}
+h1{margin:0;font-size:clamp(30px,6vw,44px);line-height:1.02;letter-spacing:-.02em}
+.tag{color:var(--soft);margin:4px 0 0}
+nav{display:flex;gap:6px;margin:20px 0;flex-wrap:wrap}
+nav button{font:600 15px/1 inherit;font-family:inherit;border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;cursor:pointer}
+nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+h2{font-size:21px;margin:0 0 8px;display:flex;gap:10px;align-items:center}
+h2 .n{background:var(--blue);color:#fff;border-radius:50%;width:28px;height:28px;display:inline-grid;place-items:center;font-size:15px;flex:none}
+.step{background:var(--panel);border-radius:18px;padding:16px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.btn{display:inline-block;font:700 16px/1.2 inherit;font-family:inherit;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:12px 18px;cursor:pointer;text-decoration:none}
+.btn.alt{background:#fff;color:var(--blue);border:2px solid var(--blue)}
+.btn:disabled{opacity:.45;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hint{color:var(--soft);font-size:14px;margin:6px 0 0}
+.err{color:var(--red);font-weight:600}
+#photoBox{position:relative;background:#fff;border-radius:12px;overflow:hidden;touch-action:none;user-select:none}
+#photoBox canvas{display:block;width:100%;height:auto}
+.handle{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid var(--coral);background:rgba(255,106,77,.18);cursor:grab;touch-action:none}
+#stage{width:100%;aspect-ratio:1;background:#fff;border-radius:14px;display:block}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+select,textarea,input[type=text]{width:100%;font:16px inherit;font-family:inherit;border:1px solid #c8ced6;border-radius:10px;padding:9px 10px;background:#fff}
+textarea{min-height:76px}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.cues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.cues div{background:#fff;border-radius:10px;padding:8px;font-size:14px}
+.cues b{display:block;color:var(--blue);font-size:13px}
+.checks label{font-weight:500;display:flex;gap:8px;align-items:center;margin:4px 0}
+.checks input{width:18px;height:18px;accent-color:var(--blue)}
+.thumbs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:8px}
+.thumbs canvas{width:100%;border-radius:6px;background:#fff}
+.move{margin-bottom:26px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:10px}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+figure{margin:0;background:var(--panel);border-radius:14px;padding:8px}
+figure img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px;display:block}
+figcaption{font-size:14px;margin-top:6px}
+figcaption b{display:block}
+figcaption span{color:var(--soft)}
+.lnk{background:none;border:0;padding:0;font:600 13px inherit;font-family:inherit;color:var(--blue);cursor:pointer;margin-right:10px;text-decoration:none}
+.lnk.del{color:var(--red)}
+.empty{color:var(--soft);text-align:center;padding:30px 0}
+.how ol{padding-left:20px}
+.how li{margin-bottom:6px}
+footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:720px){.row{grid-template-columns:1fr}.cues{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="#1f5fa8" stroke-width="5" stroke-dasharray="118 40"/><path d="M50 9l6 15-16-3z" fill="#1f5fa8"/><circle cx="32" cy="22" r="4.5" fill="none" stroke="#16181d" stroke-width="2.5"/><path d="M32 27v12M32 31l-7 5M32 31l7 5M32 39l-5 9M32 39l5 9" stroke="#16181d" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+  <div><h1>Gym Flipbook</h1><p class="tag">Draw a move in 8 frames around the circle. Snap a photo. Watch it loop.</p></div>
+</header>
+<nav id="nav"><button data-v="make" class="on">Make</button><button data-v="mine">My progress</button><button data-v="how">How it works</button></nav>
+
+<main id="v-make">
+  <section class="step">
+    <h2><span class="n">1</span>Get your sheet</h2>
+    <p style="margin:0">Print the sheet, pick a move, and draw it in the 8 boxes going around the circle: frame 1 is READY, frame 5 is the PEAK, and frame 8 is almost back to READY, so the move loops.</p>
+    <div class="btns"><a class="btn alt" href="Gym_Flipbook_Loop.pdf" target="_blank" rel="noopener">Print the sheet (PDF)</a><button class="btn alt" id="demo">Try a sample</button></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>Snap a photo</h2>
+    <p style="margin:0">Lay the sheet flat in good light. Get all 4 black corner squares in the photo.</p>
+    <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label></div>
+    <p class="hint">Your photo stays on this device. Nothing is uploaded.</p>
+  </section>
+
+  <section class="step" id="s3" hidden>
+    <h2><span class="n">3</span>Check the corners</h2>
+    <p style="margin:0" id="detMsg"></p>
+    <div id="photoBox"><canvas id="photo"></canvas></div>
+    <div class="thumbs" id="thumbs"></div>
+  </section>
+
+  <section class="step" id="s4" hidden>
+    <h2><span class="n">4</span>Watch it loop</h2>
+    <div class="row">
+      <div><canvas id="stage" width="480" height="480"></canvas>
+        <label for="fps">Speed: <span id="fpsVal">6</span> frames a second</label><input type="range" id="fps" min="2" max="12" value="6"></div>
+      <div>
+        <label for="move">My move</label><select id="move"></select>
+        <div class="cues" id="cues"></div>
+        <label for="own" id="ownL" hidden>Name your move</label><input type="text" id="own" maxlength="40" hidden>
+        <div class="checks"><label style="margin-top:12px;font-weight:600">Check your loop</label>
+          <label><input type="checkbox"> Frame 8 flows back into frame 1</label>
+          <label><input type="checkbox"> Feet stay on the gray line</label>
+          <label><input type="checkbox"> Each frame changes a little</label></div>
+        <label for="explain">Explain your move</label><textarea id="explain">To do my move, first I </textarea>
+        <div class="btns"><button class="btn" id="save">Save to my progress</button><button class="btn alt" id="dl">Download GIF</button></div>
+        <p class="hint" id="saveMsg">Turn in the GIF on Google Classroom, too.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<main id="v-mine" hidden>
+  <p class="hint" style="margin-top:0">Your flipbooks are saved in this browser on this device. Your first try and your latest sit side by side so you can see how you improved. Download a GIF to turn it in or keep it.</p>
+  <div id="mine"></div>
+</main>
+
+<main id="v-how" class="how" hidden>
+  <section class="step"><h2>Why a circle?</h2><p style="margin:0">Most moves go out and come back: down and up, open and closed, back and through. Drawing the 8 frames around a circle means the last frame leads straight into the first, so the animation never jumps. The middle box is your title space, not a frame.</p></section>
+  <section class="step"><h2>Drawing tips</h2><ol>
+    <li>Draw frame 1 (READY) and frame 5 (PEAK) first.</li>
+    <li>Fill in 2, 3, 4 going out, then 6, 7, 8 coming back. Frame 8 looks almost like frame 1.</li>
+    <li>Keep the feet on the gray line and the body the same size in every frame.</li>
+    <li>Pencil first, then trace with a dark marker so the camera sees it.</li></ol></section>
+  <section class="step"><h2>Photo tips</h2><ol>
+    <li>Flat on a table, bright room, no shadow from your phone.</li>
+    <li>All 4 black squares in the photo. If a corner circle is off, drag it onto the black square.</li></ol></section>
+</main>
+
+<footer>Fenway High PE and Health, Mr. English. Inspired by Kramer Gibson's Paper Flipbook (LENS 101). Photos and flipbooks stay on your device.</footer>
+</div>
+
+<script type="module">
+const MOVES = {
+  'Squat': ['feet shoulder width, arms forward', 'hips back and down, knees over toes', 'rising, almost standing tall'],
+  'Jumping jack': ['feet together, arms down', 'feet wide, arms up', 'feet coming in, arms coming down'],
+  'Push-up': ['straight plank, hands under shoulders', 'chest toward the floor, elbows bent', 'pushing up, almost back to plank'],
+  'Lunge': ['standing tall, hands on hips', 'back knee low, front knee over ankle', 'pushing back up to standing'],
+  'Basketball shot': ['knees bent, ball by eye, elbow in', 'legs push, arm up, snap the wrist', 'landing, arm coming back down'],
+  'Soccer kick': ['plant foot next to the ball', 'swing leg, lock ankle, hit the middle', 'kicking leg coming back to plant'],
+  'Overhand throw': ['side to target, arm back', 'step, turn hips, arm comes through', 'arm swinging back to start'],
+  'Arm circle': ['arms out to the sides', 'arms at the top of the circle', 'arms coming back around'],
+  'My own move': ['READY: how you start', 'PEAK: the biggest point', 'coming back to READY']
+};
+// Sheet geometry in mm, grid top-left at (0,0): 3x3 cells of 54 with 6 gutters; corner squares centered 9 mm outside the grid.
+const CELL = 54, STEP = 60, GW = 174, MO = 9;
+const MARKS = [[-MO, -MO], [GW + MO, -MO], [GW + MO, GW + MO], [-MO, GW + MO]];
+const RING = [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2], [2, 1], [2, 0], [1, 0]]; // [row, col], clockwise from top-left
+const OUT = 240, INSET = 2;
+const $ = id => document.getElementById(id);
+let src = null, scale = 1, corners = null, frames = [], timer = null, fi = 0, lastGif = null;
+
+/* ---------- navigation ---------- */
+$('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; show(b.dataset.v); };
+function show(v) { ['make', 'mine', 'how'].forEach(k => $('v-' + k).hidden = k !== v); [...$('nav').children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v === 'mine') drawMine(); }
+
+/* ---------- moves ---------- */
+$('move').innerHTML = Object.keys(MOVES).map(m => `<option>${m}</option>`).join('');
+function cues() { const c = MOVES[$('move').value]; $('cues').innerHTML = ['READY, frame 1', 'PEAK, frame 5', 'BACK, frame 8'].map((h, i) => `<div><b>${h}</b>${c[i]}</div>`).join('');
+  const own = $('move').value === 'My own move'; $('own').hidden = $('ownL').hidden = !own; }
+$('move').onchange = cues; cues();
+
+/* ---------- photo in ---------- */
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const img = await loadImg(URL.createObjectURL(f)); start(img); e.target.value = ''; };
+$('demo').onclick = () => start(demoPhoto());
+function loadImg(u) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); }
+function start(img) {
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, s = Math.min(1, 1800 / Math.max(w, h));
+  src = document.createElement('canvas'); src.width = Math.round(w * s); src.height = Math.round(h * s);
+  src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+  const found = detect(src);
+  corners = found || [[.08, .06], [.92, .06], [.92, .78], [.08, .78]].map(([x, y]) => [x * src.width, y * src.height]);
+  $('detMsg').innerHTML = found ? 'Found your 4 corners. If a circle is not on a black square, drag it there.' : '<span class="err">Could not find all 4 black squares.</span> Drag each circle onto a black corner square, or take a new photo.';
+  $('s3').hidden = false; $('s4').hidden = false;
+  drawPhoto(); rebuild();
+  $('s3').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+/* ---------- find the 4 black corner squares ---------- */
+function detect(c) {
+  const s = Math.min(1, 900 / Math.max(c.width, c.height)), W = Math.round(c.width * s), H = Math.round(c.height * s);
+  const t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d'); g.drawImage(c, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, N = W * H, gray = new Float32Array(N);
+  for (let i = 0; i < N; i++) gray[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+  const I = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += gray[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+  const r = Math.max(8, Math.round(Math.max(W, H) / 14)), dark = new Uint8Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    const m = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+    const v = gray[y * W + x]; dark[y * W + x] = v < m * .7 && v < 150 ? 1 : 0;
+  }
+  const lab = new Int32Array(N), comps = [], stack = [];
+  for (let i = 0; i < N; i++) {
+    if (!dark[i] || lab[i]) continue;
+    const id = comps.length + 1; let n = 0, sx = 0, sy = 0, mnx = W, mxx = 0, mny = H, mxy = 0;
+    stack.push(i); lab[i] = id;
+    while (stack.length) { const p = stack.pop(), x = p % W, y = (p - x) / W; n++; sx += x; sy += y;
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y;
+      for (const q of [p - 1, p + 1, p - W, p + W]) { if (q < 0 || q >= N || lab[q] || !dark[q]) continue; if ((q === p - 1 && x === 0) || (q === p + 1 && x === W - 1)) continue; lab[q] = id; stack.push(q); } }
+    comps.push({n, cx: sx / n, cy: sy / n, w: mxx - mnx + 1, h: mxy - mny + 1});
+  }
+  let cand = comps.filter(o => o.w >= 6 && o.h >= 6 && o.w / o.h > .55 && o.w / o.h < 1.8 && o.n / (o.w * o.h) > .82 && o.n < N * .02);
+  if (cand.length < 4) return null;
+  const big = Math.max(...cand.map(o => o.n)); cand = cand.filter(o => o.n > big * .25);
+  if (cand.length < 4) return null;
+  const pickBy = f => cand.reduce((a, b) => f(b) > f(a) ? b : a);
+  const q = [pickBy(o => -(o.cx + o.cy)), pickBy(o => o.cx - o.cy), pickBy(o => o.cx + o.cy), pickBy(o => o.cy - o.cx)];
+  if (new Set(q).size < 4) return null;
+  return q.map(o => [o.cx / s, o.cy / s]);
+}
+
+/* ---------- homography: sheet mm -> photo px ---------- */
+function homography(from, to) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = from[i], [u, v] = to[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } }
+  const h = b.map((v, i) => v / A[i][i]);
+  return (x, y) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+}
+
+/* ---------- cut out the 8 frames ---------- */
+function rebuild() {
+  const H = homography(MARKS, corners), sd = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, SW = src.width, SH = src.height;
+  const raw = RING.map(([r, c]) => {
+    const x0 = c * STEP + INSET, y0 = r * STEP + INSET, span = CELL - 2 * INSET, out = new Float32Array(OUT * OUT);
+    for (let v = 0; v < OUT; v++) for (let u = 0; u < OUT; u++) {
+      let acc = 0;
+      for (const [a, bb] of [[.25, .25], [.75, .25], [.25, .75], [.75, .75]]) {
+        const [px, py] = H(x0 + (u + a) / OUT * span, y0 + (v + bb) / OUT * span);
+        const ix = Math.min(SW - 1, Math.max(0, px | 0)), iy = Math.min(SH - 1, Math.max(0, py | 0)), k = (iy * SW + ix) * 4;
+        acc += .299 * sd[k] + .587 * sd[k + 1] + .114 * sd[k + 2];
+      }
+      out[v * OUT + u] = acc / 4;
+    }
+    return out;
+  });
+  // one set of levels for every frame, so the paper does not flicker
+  const all = []; raw.forEach(f => { for (let i = 0; i < f.length; i += 37) all.push(f[i]); }); all.sort((a, b) => a - b);
+  const lo = all[Math.floor(all.length * .01)], hi = all[Math.floor(all.length * .6)], span = Math.max(20, hi - lo);
+  frames = raw.map(f => { const c = document.createElement('canvas'); c.width = c.height = OUT; const g = c.getContext('2d'), im = g.createImageData(OUT, OUT);
+    for (let i = 0; i < f.length; i++) { let t = (f[i] - lo) / span; t = t < 0 ? 0 : t > 1 ? 1 : t; t = Math.pow(t, 1.6); const v = Math.round(255 * Math.min(1, t * 1.15)); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); return c; });
+  $('thumbs').innerHTML = ''; frames.forEach(f => { const c = document.createElement('canvas'); c.width = c.height = 80; c.getContext('2d').drawImage(f, 0, 0, 80, 80); $('thumbs').appendChild(c); });
+  lastGif = null; play();
+}
+function play() {
+  clearInterval(timer); const st = $('stage').getContext('2d');
+  const tick = () => { if (!frames.length) return; st.drawImage(frames[fi % frames.length], 0, 0, 480, 480); fi++; };
+  tick(); timer = setInterval(tick, 1000 / +$('fps').value);
+}
+$('fps').oninput = () => { $('fpsVal').textContent = $('fps').value; lastGif = null; play(); };
+
+/* ---------- the photo with draggable corners ---------- */
+function drawPhoto() {
+  const pc = $('photo'), s = Math.min(1, 1000 / src.width); pc.width = Math.round(src.width * s); pc.height = Math.round(src.height * s); scale = s;
+  pc.getContext('2d').drawImage(src, 0, 0, pc.width, pc.height);
+  [...$('photoBox').querySelectorAll('.handle')].forEach(h => h.remove());
+  corners.forEach((p, i) => { const h = document.createElement('div'); h.className = 'handle'; h.dataset.i = i; $('photoBox').appendChild(h); });
+  place();
+}
+function place() { const k = $('photo').clientWidth / src.width; $('photoBox').querySelectorAll('.handle').forEach(h => { const [x, y] = corners[h.dataset.i]; h.style.left = x * k + 'px'; h.style.top = y * k + 'px'; }); }
+addEventListener('resize', () => src && place());
+let drag = null;
+$('photoBox').addEventListener('pointerdown', e => { const h = e.target.closest('.handle'); if (!h) return; drag = +h.dataset.i; h.setPointerCapture(e.pointerId); });
+$('photoBox').addEventListener('pointermove', e => { if (drag === null) return; const r = $('photo').getBoundingClientRect(), k = src.width / r.width;
+  corners[drag] = [Math.max(0, Math.min(src.width, (e.clientX - r.left) * k)), Math.max(0, Math.min(src.height, (e.clientY - r.top) * k))]; place(); });
+$('photoBox').addEventListener('pointerup', () => { if (drag !== null) { drag = null; rebuild(); } });
+
+/* ---------- GIF ---------- */
+let gifLib = null;
+async function makeGif() {
+  if (lastGif) return lastGif;
+  gifLib = gifLib || await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js');
+  const {GIFEncoder, quantize, applyPalette} = gifLib, enc = GIFEncoder(), S = OUT, delay = Math.round(1000 / +$('fps').value);
+  const datas = frames.map(f => f.getContext('2d').getImageData(0, 0, S, S).data);
+  const big = new Uint8ClampedArray(datas.length * S * S * 4); datas.forEach((d, i) => big.set(d, i * S * S * 4));
+  const pal = quantize(big, 32);
+  datas.forEach(d => enc.writeFrame(applyPalette(d, pal), S, S, {palette: pal, delay, repeat: 0}));
+  enc.finish(); lastGif = new Blob([enc.bytes()], {type: 'image/gif'}); return lastGif;
+}
+const moveName = () => $('move').value === 'My own move' ? ($('own').value.trim() || 'My own move') : $('move').value;
+$('dl').onclick = async () => { try { const b = await makeGif(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${moveName()} flipbook ${new Date().toISOString().slice(0, 10)}.gif`; a.click(); } catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not make the GIF. Check your internet and try again.</span>'; } };
+$('save').onclick = async () => {
+  try { const b = await makeGif(); await db('put', {id: Date.now(), added: new Date().toISOString(), move: moveName(), note: ($('explain').value.trim() === 'To do my move, first I' ? '' : $('explain').value.trim()), gif: b});
+    $('saveMsg').textContent = 'Saved. Open My progress to see it next to your other tries.'; }
+  catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not save on this device. Download the GIF instead.</span>'; }
+};
+
+/* ---------- my progress (IndexedDB, this device) ---------- */
+function db(op, val) {
+  return new Promise((res, rej) => { const o = indexedDB.open('gym-flipbook', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('items', {keyPath: 'id'});
+    o.onerror = () => rej(o.error);
+    o.onsuccess = () => { const tx = o.result.transaction('items', op === 'all' ? 'readonly' : 'readwrite'), st = tx.objectStore('items');
+      const q = op === 'all' ? st.getAll() : op === 'del' ? st.delete(val) : st.put(val); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }; });
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+async function drawMine() {
+  let items = []; try { items = await db('all'); } catch (e) {}
+  if (!items.length) { $('mine').innerHTML = '<p class="empty">No flipbooks saved on this device yet. Make one, then press Save to my progress.</p>'; return; }
+  const by = {}; items.forEach(it => (by[it.move] = by[it.move] || []).push(it));
+  const day = iso => new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
+  const fig = (it, lab) => { const u = URL.createObjectURL(it.gif); return `<figure><img alt="${esc(it.move)} flipbook" src="${u}"><figcaption><b>${esc(lab || day(it.added))}</b><span>${lab ? esc(day(it.added)) : ''}</span>${it.note ? `<br><span>${esc(it.note)}</span>` : ''}<br><a class="lnk" href="${u}" download="${esc(it.move)} ${it.added.slice(0, 10)}.gif">Download</a><button class="lnk del" data-del="${it.id}">Remove</button></figcaption></figure>`; };
+  $('mine').innerHTML = Object.keys(by).map(m => { const l = by[m].sort((a, b) => a.id - b.id);
+    return `<section class="move"><h2>${esc(m)} <span class="hint" style="margin:0">${l.length} saved</span></h2>${l.length > 1 ? `<div class="pair">${fig(l[0], 'First try')}${fig(l[l.length - 1], 'Latest')}</div>` : ''}<div class="strip">${l.map(it => fig(it)).join('')}</div></section>`; }).join('');
+}
+$('mine').addEventListener('click', async e => { const b = e.target.closest('[data-del]'); if (!b) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; } await db('del', +b.dataset.del); drawMine(); });
+
+/* ---------- sample: a squat drawn on a sheet, photographed at a slight angle ---------- */
+function demoPhoto() {
+  const k = 5, pw = 216 * k, ph = 280 * k, ox = 21 * k, oy = 24 * k, c = document.createElement('canvas'); c.width = pw; c.height = ph;
+  const g = c.getContext('2d'); g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, pw, ph);
+  g.fillStyle = '#111'; MARKS.forEach(([x, y]) => g.fillRect(ox + (x - 4) * k, oy + (y - 4) * k, 8 * k, 8 * k));
+  g.strokeStyle = '#999'; g.lineWidth = 1.5;
+  RING.forEach(([r, col], i) => { const x = ox + col * STEP * k, y = oy + r * STEP * k; g.strokeRect(x, y, CELL * k, CELL * k);
+    const d = Math.sin(Math.PI * i / 8), cx = x + 27 * k, gy = y + 46 * k, hip = gy - (19 - 9 * d) * k, kneeX = cx + 7 * d * k, kneeY = (hip + gy) / 2 + 2 * d * k;
+    g.strokeStyle = '#ddd'; g.beginPath(); g.moveTo(x + 4 * k, gy); g.lineTo(x + 50 * k, gy); g.stroke();
+    g.strokeStyle = '#1a1a1a'; g.lineWidth = 2.2 * k; g.lineCap = 'round';
+    const sh = hip - 14 * k, hx = cx - 5 * d * k;
+    g.beginPath(); g.arc(hx + 2 * d * k, sh - 5 * k, 3.6 * k, 0, 7); g.moveTo(hx, sh); g.lineTo(cx - 4 * d * k, hip);
+    g.lineTo(kneeX, kneeY); g.lineTo(cx, gy); g.moveTo(hx, sh + 3 * k); g.lineTo(hx + (11 + 2 * d) * k, sh + (3 + 3 * d) * k); g.stroke();
+    g.lineWidth = 1.5; g.strokeStyle = '#999'; });
+  g.fillStyle = '#333'; g.font = `${7 * k}px sans-serif`; g.fillText('Squat', ox + 68 * k, oy + 90 * k);
+  const p = document.createElement('canvas'); p.width = 1300; p.height = 1600; const q = p.getContext('2d');
+  q.fillStyle = '#6d7a85'; q.fillRect(0, 0, p.width, p.height); q.translate(650, 800); q.rotate(-.06); q.drawImage(c, -pw * .53, -ph * .5, pw * 1.06, ph); return p;
+}
+</script>
+</body>
+</html>
