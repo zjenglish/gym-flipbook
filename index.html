@@ -81,16 +81,18 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
     <h2><span class="n">2</span>Snap a photo</h2>
     <p style="margin:0">Lay the sheet flat in good light. Get all 4 black corner squares in the photo.</p>
     <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label><button class="btn alt" id="camBtn" type="button">Use this computer's camera</button></div>
-    <div id="camBox" hidden style="margin-top:12px"><div id="camWrap" style="position:relative;width:100%;max-width:640px"><video id="camVid" autoplay playsinline muted style="display:block;width:100%;border-radius:10px;background:#000"></video><div id="camShade" style="position:absolute;inset:0;border-radius:10px;pointer-events:none"></div><div id="camGuide" style="position:absolute;border:4px dashed #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none"></div><div id="camTip" style="position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000">Fit the whole sheet inside the box</div></div><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat and fill the box. When all 4 black corners turn the box green, it snaps by itself.</p></div>
+    <div id="camBox" hidden style="margin-top:12px"><div id="camWrap" style="position:relative;width:100%;max-width:640px"><video id="camVid" autoplay playsinline muted style="display:block;width:100%;border-radius:10px;background:#000"></video><div id="camShade" style="position:absolute;inset:0;border-radius:10px;pointer-events:none"></div><div id="camGuide" style="position:absolute;border:4px dashed #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none"></div><div id="camTip" style="position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000">Put the 4 black squares in the 4 corners of the box</div></div><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat. Line up the 4 black squares with the 4 corners of the box. When the box turns green, hold still: it snaps by itself.</p></div>
     <p class="hint">On a laptop you can also drag a photo (from Photo Booth or Photos) onto this page.</p>
     <p class="hint">Your photo stays on this device. Nothing is uploaded.</p>
   </section>
 
   <section class="step" id="s3" hidden>
-    <h2><span class="n">3</span>Check the corners</h2>
+    <h2><span class="n">3</span>Your 8 boxes</h2>
     <p style="margin:0" id="detMsg"></p>
-    <div id="photoBox"><canvas id="photo"></canvas></div>
-    <div class="thumbs" id="thumbs"></div>
+    <canvas id="flat" width="600" height="600" style="display:block;width:100%;max-width:440px;margin:10px 0;border-radius:10px;background:#fff;border:1px solid var(--line)"></canvas>
+    <details id="fixBox"><summary style="cursor:pointer;font-weight:700;margin:6px 0">Boxes look wrong? Fix the corners</summary>
+    <p class="hint">Drag each circle onto a black corner square.</p>
+    <div id="photoBox"><canvas id="photo"></canvas></div></details>
   </section>
 
   <section class="step" id="s4" hidden>
@@ -173,7 +175,7 @@ let camStream = null, camTimer = null, camHits = 0, guideBox = null;
 function camOff() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; clearInterval(camTimer); camTimer = null; $('camBox').hidden = true; }
 function placeGuide() {
   const v = $('camVid'), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
-  let gh = vh * .9, gw = gh * 8.5 / 11; if (gw > vw * .9) { gw = vw * .9; gh = gw * 11 / 8.5; }
+  const gw = Math.min(vw, vh) * .9, gh = gw;
   guideBox = { x: (vw - gw) / 2, y: (vh - gh) / 2, w: gw, h: gh };
   Object.assign($('camGuide').style, { left: guideBox.x / vw * 100 + '%', top: guideBox.y / vh * 100 + '%', width: gw / vw * 100 + '%', height: gh / vh * 100 + '%' });
 }
@@ -184,7 +186,7 @@ function grabGuide(maxSide) {
   c.width = Math.round(w * sc); c.height = Math.round(h * sc); c.getContext('2d').drawImage(v, x, y, w, h, 0, 0, c.width, c.height); return c;
 }
 function setGuide(ok) { $('camGuide').style.borderColor = ok ? '#38d26b' : '#fff'; $('camGuide').style.borderStyle = ok ? 'solid' : 'dashed';
-  $('camTip').textContent = ok ? 'Corners found. Hold still...' : 'Fit the whole sheet inside the box'; }
+  $('camTip').textContent = ok ? 'Corners found. Hold still...' : 'Put the 4 black squares in the 4 corners of the box'; }
 async function camShoot() {
   clearInterval(camTimer); const c = grabGuide(0); camOff();
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
@@ -195,7 +197,7 @@ $('camBtn').onclick = async () => {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     const v = $('camVid'); v.srcObject = camStream; $('camBox').hidden = false; camHits = 0; setGuide(false);
     v.onloadedmetadata = () => { placeGuide(); clearInterval(camTimer);
-      camTimer = setInterval(() => { if (!guideBox) return; const ok = !!detect(grabGuide(600)); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 3) camShoot(); }, 400); };
+      camTimer = setInterval(() => { if (!guideBox) return; const gc = grabGuide(600), d = detect(gc), cw = gc.width, ch = gc.height, want = [[0, 0], [cw, 0], [cw, ch], [0, ch]]; const ok = !!d && d.every(([x, y], k) => Math.abs(x - want[k][0]) < cw * .3 && Math.abs(y - want[k][1]) < ch * .3); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 3) camShoot(); }, 400); };
   } catch (e) { alertMsg('Could not open the camera. Allow camera access, or use Take or choose a photo.'); }
 };
 $('camStop').onclick = camOff;
@@ -211,7 +213,8 @@ function start(img) {
   src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
   const found = detect(src);
   corners = found || [[.08, .06], [.92, .06], [.92, .78], [.08, .78]].map(([x, y]) => [x * src.width, y * src.height]);
-  $('detMsg').innerHTML = found ? 'Found your 4 corners. If a circle is not on a black square, drag it there.' : '<span class="err">Could not find all 4 black squares.</span> Drag each circle onto a black corner square, or take a new photo.';
+  $('fixBox').open = !found;
+  $('detMsg').innerHTML = found ? 'Got it. Here are your 8 boxes, 1 to 8 going around. Check them, then watch it loop below.' : '<span class="err">Could not find all 4 black squares.</span> Drag each circle onto a black corner square, or take a new photo.';
   $('s3').hidden = false; $('s4').hidden = false;
   drawPhoto(); rebuild();
   $('s3').scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -290,8 +293,16 @@ function rebuild() {
   frames = raw.map(f => { const c = document.createElement('canvas'); c.width = c.height = OUT; const g = c.getContext('2d'), im = g.createImageData(OUT, OUT);
     for (let i = 0; i < f.length; i++) { let t = (f[i] - lo) / span; t = t < 0 ? 0 : t > 1 ? 1 : t; t = Math.pow(t, 1.6); const v = Math.round(255 * Math.min(1, t * 1.15)); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     g.putImageData(im, 0, 0); return c; });
-  $('thumbs').innerHTML = ''; frames.forEach(f => { const c = document.createElement('canvas'); c.width = c.height = 80; c.getContext('2d').drawImage(f, 0, 0, 80, 80); $('thumbs').appendChild(c); });
+  drawFlat();
   lastGif = null; play();
+}
+function drawFlat() {
+  const g = $('flat').getContext('2d'), C = 200; g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600);
+  frames.forEach((f, i) => { const [r, c] = RING[i], x = c * C + 6, y = r * C + 6;
+    g.drawImage(f, x, y, C - 12, C - 12); g.strokeStyle = '#c9ced6'; g.lineWidth = 2; g.strokeRect(x, y, C - 12, C - 12);
+    g.fillStyle = '#1f5fa8'; g.beginPath(); g.arc(x + 18, y + 18, 14, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 16px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x + 18, y + 19); });
+  g.strokeStyle = '#1f5fa8'; g.lineWidth = 6; g.beginPath(); g.arc(300, 300, 62, -1.2, 4.2); g.stroke();
+  g.fillStyle = '#16181d'; g.font = 'bold 18px system-ui'; g.textAlign = 'center'; g.fillText('loops', 300, 300);
 }
 function play() {
   clearInterval(timer); const st = $('stage').getContext('2d');
