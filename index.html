@@ -81,7 +81,7 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
     <h2><span class="n">2</span>Snap a photo</h2>
     <p style="margin:0">Lay the sheet flat in good light. Get all 4 black corner squares in the photo.</p>
     <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label><button class="btn alt" id="camBtn" type="button">Use this computer's camera</button></div>
-    <div id="camBox" hidden style="margin-top:12px"><video id="camVid" autoplay playsinline muted style="width:100%;max-width:640px;border-radius:10px;background:#000"></video><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat and fill the screen. All 4 black corners must show.</p></div>
+    <div id="camBox" hidden style="margin-top:12px"><div id="camWrap" style="position:relative;width:100%;max-width:640px"><video id="camVid" autoplay playsinline muted style="display:block;width:100%;border-radius:10px;background:#000"></video><div id="camShade" style="position:absolute;inset:0;border-radius:10px;pointer-events:none"></div><div id="camGuide" style="position:absolute;border:4px dashed #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none"></div><div id="camTip" style="position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000">Fit the whole sheet inside the box</div></div><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat and fill the box. When all 4 black corners turn the box green, it snaps by itself.</p></div>
     <p class="hint">On a laptop you can also drag a photo (from Photo Booth or Photos) onto this page.</p>
     <p class="hint">Your photo stays on this device. Nothing is uploaded.</p>
   </section>
@@ -169,22 +169,38 @@ $('move').onchange = cues; cues();
 /* ---------- photo in ---------- */
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const img = await loadImg(URL.createObjectURL(f)); start(img); e.target.value = ''; };
 $('demo').onclick = () => start(demoPhoto());
-let camStream = null;
-function camOff() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('camBox').hidden = true; }
+let camStream = null, camTimer = null, camHits = 0, guideBox = null;
+function camOff() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; clearInterval(camTimer); camTimer = null; $('camBox').hidden = true; }
+function placeGuide() {
+  const v = $('camVid'), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
+  let gh = vh * .9, gw = gh * 8.5 / 11; if (gw > vw * .9) { gw = vw * .9; gh = gw * 11 / 8.5; }
+  guideBox = { x: (vw - gw) / 2, y: (vh - gh) / 2, w: gw, h: gh };
+  Object.assign($('camGuide').style, { left: guideBox.x / vw * 100 + '%', top: guideBox.y / vh * 100 + '%', width: gw / vw * 100 + '%', height: gh / vh * 100 + '%' });
+}
+function grabGuide(maxSide) {
+  const v = $('camVid'), m = .03, g = guideBox;
+  const x = Math.max(0, g.x - g.w * m), y = Math.max(0, g.y - g.h * m), w = Math.min(v.videoWidth - x, g.w * (1 + 2 * m)), h = Math.min(v.videoHeight - y, g.h * (1 + 2 * m));
+  const sc = maxSide ? Math.min(1, maxSide / Math.max(w, h)) : 1, c = document.createElement('canvas');
+  c.width = Math.round(w * sc); c.height = Math.round(h * sc); c.getContext('2d').drawImage(v, x, y, w, h, 0, 0, c.width, c.height); return c;
+}
+function setGuide(ok) { $('camGuide').style.borderColor = ok ? '#38d26b' : '#fff'; $('camGuide').style.borderStyle = ok ? 'solid' : 'dashed';
+  $('camTip').textContent = ok ? 'Corners found. Hold still...' : 'Fit the whole sheet inside the box'; }
+async function camShoot() {
+  clearInterval(camTimer); const c = grabGuide(0); camOff();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  start(await loadImg(URL.createObjectURL(blob)));
+}
 $('camBtn').onclick = async () => {
   try {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    $('camVid').srcObject = camStream; $('camBox').hidden = false;
+    const v = $('camVid'); v.srcObject = camStream; $('camBox').hidden = false; camHits = 0; setGuide(false);
+    v.onloadedmetadata = () => { placeGuide(); clearInterval(camTimer);
+      camTimer = setInterval(() => { if (!guideBox) return; const ok = !!detect(grabGuide(600)); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 3) camShoot(); }, 400); };
   } catch (e) { alertMsg('Could not open the camera. Allow camera access, or use Take or choose a photo.'); }
 };
 $('camStop').onclick = camOff;
-$('camSnap').onclick = async () => {
-  const v = $('camVid'); if (!v.videoWidth) return;
-  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-  c.getContext('2d').drawImage(v, 0, 0); camOff();
-  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-  start(await loadImg(URL.createObjectURL(blob)));
-};
+$('camSnap').onclick = () => { if (guideBox) camShoot(); };
+window.addEventListener('resize', placeGuide);
 function alertMsg(m) { const p = document.createElement('p'); p.className = 'hint err'; p.textContent = m; $('camBox').before(p); setTimeout(() => p.remove(), 6000); }
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', async e => { e.preventDefault(); const f = [...(e.dataTransfer.files || [])].find(x => x.type.startsWith('image/')); if (f) start(await loadImg(URL.createObjectURL(f))); });
@@ -218,20 +234,25 @@ function detect(c) {
   const lab = new Int32Array(N), comps = [], stack = [];
   for (let i = 0; i < N; i++) {
     if (!dark[i] || lab[i]) continue;
-    const id = comps.length + 1; let n = 0, sx = 0, sy = 0, mnx = W, mxx = 0, mny = H, mxy = 0;
+    const id = comps.length + 1; let n = 0, sx = 0, sy = 0, sg = 0, mnx = W, mxx = 0, mny = H, mxy = 0;
     stack.push(i); lab[i] = id;
-    while (stack.length) { const p = stack.pop(), x = p % W, y = (p - x) / W; n++; sx += x; sy += y;
+    while (stack.length) { const p = stack.pop(), x = p % W, y = (p - x) / W; n++; sx += x; sy += y; sg += gray[p];
       if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y;
       for (const q of [p - 1, p + 1, p - W, p + W]) { if (q < 0 || q >= N || lab[q] || !dark[q]) continue; if ((q === p - 1 && x === 0) || (q === p + 1 && x === W - 1)) continue; lab[q] = id; stack.push(q); } }
-    comps.push({n, cx: sx / n, cy: sy / n, w: mxx - mnx + 1, h: mxy - mny + 1});
+    const bw = mxx - mnx + 1, bh = mxy - mny + 1, pad = Math.max(3, Math.round(Math.max(bw, bh) * .45));
+    const rx0 = Math.max(0, mnx - pad), rx1 = Math.min(W, mxx + 1 + pad), ry0 = Math.max(0, mny - pad), ry1 = Math.min(H, mxy + 1 + pad);
+    const box = (a0, b0, a1, b1) => I[b1 * (W + 1) + a1] - I[b0 * (W + 1) + a1] - I[b1 * (W + 1) + a0] + I[b0 * (W + 1) + a0];
+    const ringN = (rx1 - rx0) * (ry1 - ry0) - bw * bh, ring = ringN > 0 ? (box(rx0, ry0, rx1, ry1) - box(mnx, mny, mxx + 1, mxy + 1)) / ringN : 0;
+    comps.push({n, cx: sx / n, cy: sy / n, w: bw, h: bh, g: sg / n, ring, edge: rx0 === 0 || ry0 === 0 || rx1 === W || ry1 === H});
   }
-  let cand = comps.filter(o => o.w >= 6 && o.h >= 6 && o.w / o.h > .55 && o.w / o.h < 1.8 && o.n / (o.w * o.h) > .82 && o.n < N * .02);
+  let cand = comps.filter(o => o.w >= 6 && o.h >= 6 && o.w / o.h > .55 && o.w / o.h < 1.8 && o.n / (o.w * o.h) > .82 && o.n < N * .02 && o.ring > 120 && o.ring > o.g + 60);
   if (cand.length < 4) return null;
   const big = Math.max(...cand.map(o => o.n)); cand = cand.filter(o => o.n > big * .25);
   if (cand.length < 4) return null;
   const pickBy = f => cand.reduce((a, b) => f(b) > f(a) ? b : a);
   const q = [pickBy(o => -(o.cx + o.cy)), pickBy(o => o.cx - o.cy), pickBy(o => o.cx + o.cy), pickBy(o => o.cy - o.cx)];
   if (new Set(q).size < 4) return null;
+  const ns = q.map(o => o.n); if (Math.max(...ns) > Math.min(...ns) * 3) return null;
   return q.map(o => [o.cx / s, o.cy / s]);
 }
 
