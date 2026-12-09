@@ -80,7 +80,9 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
   <section class="step">
     <h2><span class="n">2</span>Snap a photo</h2>
     <p style="margin:0">Lay the sheet flat in good light. Get all 4 black corner squares in the photo.</p>
-    <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label></div>
+    <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label><button class="btn alt" id="camBtn" type="button">Use this computer's camera</button></div>
+    <div id="camBox" hidden style="margin-top:12px"><video id="camVid" autoplay playsinline muted style="width:100%;max-width:640px;border-radius:10px;background:#000"></video><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat and fill the screen. All 4 black corners must show.</p></div>
+    <p class="hint">On a laptop you can also drag a photo (from Photo Booth or Photos) onto this page.</p>
     <p class="hint">Your photo stays on this device. Nothing is uploaded.</p>
   </section>
 
@@ -167,6 +169,25 @@ $('move').onchange = cues; cues();
 /* ---------- photo in ---------- */
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const img = await loadImg(URL.createObjectURL(f)); start(img); e.target.value = ''; };
 $('demo').onclick = () => start(demoPhoto());
+let camStream = null;
+function camOff() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('camBox').hidden = true; }
+$('camBtn').onclick = async () => {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    $('camVid').srcObject = camStream; $('camBox').hidden = false;
+  } catch (e) { alertMsg('Could not open the camera. Allow camera access, or use Take or choose a photo.'); }
+};
+$('camStop').onclick = camOff;
+$('camSnap').onclick = async () => {
+  const v = $('camVid'); if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0); camOff();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  start(await loadImg(URL.createObjectURL(blob)));
+};
+function alertMsg(m) { const p = document.createElement('p'); p.className = 'hint err'; p.textContent = m; $('camBox').before(p); setTimeout(() => p.remove(), 6000); }
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => { e.preventDefault(); const f = [...(e.dataTransfer.files || [])].find(x => x.type.startsWith('image/')); if (f) start(await loadImg(URL.createObjectURL(f))); });
 function loadImg(u) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); }
 function start(img) {
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, s = Math.min(1, 1800 / Math.max(w, h));
