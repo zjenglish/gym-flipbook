@@ -46,6 +46,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .thumbs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:8px}
 .thumbs canvas{width:100%;border-radius:6px;background:#fff}
 .move{margin-bottom:26px}
+.who{display:grid;grid-template-columns:1fr 90px;gap:10px}.who input,.who select{width:100%}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:10px}
 .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
 figure{margin:0;background:var(--panel);border-radius:14px;padding:8px}
@@ -72,13 +73,20 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
 
 <main id="v-make">
   <section class="step">
-    <h2><span class="n">1</span>Get your sheet</h2>
+    <h2><span class="n">1</span>Who are you?</h2>
+    <div class="who"><div><label for="sname">My name</label><input type="text" id="sname" maxlength="40" autocomplete="name" placeholder="First and last name"></div>
+      <div><label for="sblock">Block</label><select id="sblock"><option value="">Pick</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div></div>
+    <p class="hint" style="margin:6px 0 0">Your name goes on your GIF file so Mr. English knows it is yours. It stays on this device.</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>Get your sheet</h2>
     <p style="margin:0">Print the sheet, pick a move, and draw it in the 8 boxes going around the circle: frame 1 is READY, frame 5 is the PEAK, and frame 8 is almost back to READY, so the move loops.</p>
     <div class="btns"><a class="btn alt" href="Gym_Flipbook_Loop.pdf" target="_blank" rel="noopener">Print the sheet (PDF)</a><button class="btn alt" id="demo">Try a sample</button></div>
   </section>
 
   <section class="step">
-    <h2><span class="n">2</span>Snap a photo</h2>
+    <h2><span class="n">3</span>Snap a photo</h2>
     <p style="margin:0">Lay the sheet flat in good light. Get all 4 black corner squares in the photo.</p>
     <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label><button class="btn alt" id="camBtn" type="button">Use this computer's camera</button></div>
     <div id="camBox" hidden style="margin-top:12px"><div id="camWrap" style="position:relative;width:100%;max-width:640px"><video id="camVid" autoplay playsinline muted style="display:block;width:100%;border-radius:10px;background:#000"></video><div id="camShade" style="position:absolute;inset:0;border-radius:10px;pointer-events:none"></div><div id="camGuide" style="position:absolute;border:4px dashed #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none"></div><div id="camTip" style="position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000">Put the 4 black squares in the 4 corners of the box</div></div><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat. Line up the 4 black squares with the 4 corners of the box. When the box turns green, hold still: it snaps by itself.</p></div>
@@ -87,7 +95,7 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
   </section>
 
   <section class="step" id="s3" hidden>
-    <h2><span class="n">3</span>Your 8 boxes</h2>
+    <h2><span class="n">4</span>Your 8 boxes</h2>
     <p style="margin:0" id="detMsg"></p>
     <canvas id="flat" width="600" height="600" style="display:block;width:100%;max-width:440px;margin:10px 0;border-radius:10px;background:#fff;border:1px solid var(--line)"></canvas>
     <details id="fixBox"><summary style="cursor:pointer;font-weight:700;margin:6px 0">Boxes look wrong? Fix the corners</summary>
@@ -96,7 +104,7 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
   </section>
 
   <section class="step" id="s4" hidden>
-    <h2><span class="n">4</span>Watch it loop</h2>
+    <h2><span class="n">5</span>Watch it loop</h2>
     <div class="row">
       <div><canvas id="stage" width="480" height="480"></canvas>
         <label for="fps">Speed: <span id="fpsVal">6</span> frames a second</label><input type="range" id="fps" min="2" max="12" value="6"></div>
@@ -197,7 +205,7 @@ $('camBtn').onclick = async () => {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     const v = $('camVid'); v.srcObject = camStream; $('camBox').hidden = false; camHits = 0; setGuide(false);
     v.onloadedmetadata = () => { placeGuide(); clearInterval(camTimer);
-      camTimer = setInterval(() => { if (!guideBox) return; const gc = grabGuide(600), d = detect(gc), cw = gc.width, ch = gc.height, want = [[0, 0], [cw, 0], [cw, ch], [0, ch]]; const ok = !!d && d.every(([x, y], k) => Math.abs(x - want[k][0]) < cw * .3 && Math.abs(y - want[k][1]) < ch * .3); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 3) camShoot(); }, 400); };
+      camTimer = setInterval(() => { if (!guideBox) return; const gc = grabGuide(600), d = detect(gc), cw = gc.width, ch = gc.height, want = [[0, 0], [cw, 0], [cw, ch], [0, ch]]; const ok = !!d && d.every(([x, y], k) => Math.abs(x - want[k][0]) < cw * .4 && Math.abs(y - want[k][1]) < ch * .4); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 2) camShoot(); }, 400); };
   } catch (e) { alertMsg('Could not open the camera. Allow camera access, or use Take or choose a photo.'); }
 };
 $('camStop').onclick = camOff;
@@ -248,14 +256,14 @@ function detect(c) {
     const ringN = (rx1 - rx0) * (ry1 - ry0) - bw * bh, ring = ringN > 0 ? (box(rx0, ry0, rx1, ry1) - box(mnx, mny, mxx + 1, mxy + 1)) / ringN : 0;
     comps.push({n, cx: sx / n, cy: sy / n, w: bw, h: bh, g: sg / n, ring, edge: rx0 === 0 || ry0 === 0 || rx1 === W || ry1 === H});
   }
-  let cand = comps.filter(o => o.w >= 6 && o.h >= 6 && o.w / o.h > .55 && o.w / o.h < 1.8 && o.n / (o.w * o.h) > .82 && o.n < N * .02 && o.ring > 120 && o.ring > o.g + 60);
+  let cand = comps.filter(o => o.w >= 6 && o.h >= 6 && o.w / o.h > .55 && o.w / o.h < 1.8 && o.n / (o.w * o.h) > .58 && o.n < N * .02 && o.ring > 85 && o.ring > o.g + 35);
   if (cand.length < 4) return null;
-  const big = Math.max(...cand.map(o => o.n)); cand = cand.filter(o => o.n > big * .25);
+  const big = Math.max(...cand.map(o => o.n)); cand = cand.filter(o => o.n > big * .2);
   if (cand.length < 4) return null;
   const pickBy = f => cand.reduce((a, b) => f(b) > f(a) ? b : a);
   const q = [pickBy(o => -(o.cx + o.cy)), pickBy(o => o.cx - o.cy), pickBy(o => o.cx + o.cy), pickBy(o => o.cy - o.cx)];
   if (new Set(q).size < 4) return null;
-  const ns = q.map(o => o.n); if (Math.max(...ns) > Math.min(...ns) * 3) return null;
+  const ns = q.map(o => o.n); if (Math.max(...ns) > Math.min(...ns) * 5) return null;
   return q.map(o => [o.cx / s, o.cy / s]);
 }
 
@@ -287,11 +295,15 @@ function rebuild() {
     }
     return out;
   });
-  // one set of levels for every frame, so the paper does not flicker
+  // 12/9: ink level from all frames; paper level per frame (shadows differ box to box). Anything much lighter
+  // than marker ink (show-through from the back of the sheet, faint guide lines, shadows) becomes pure white,
+  // so the loop shows only the drawing and the paper does not flicker.
   const all = []; raw.forEach(f => { for (let i = 0; i < f.length; i += 37) all.push(f[i]); }); all.sort((a, b) => a - b);
-  const lo = all[Math.floor(all.length * .01)], hi = all[Math.floor(all.length * .6)], span = Math.max(20, hi - lo);
-  frames = raw.map(f => { const c = document.createElement('canvas'); c.width = c.height = OUT; const g = c.getContext('2d'), im = g.createImageData(OUT, OUT);
-    for (let i = 0; i < f.length; i++) { let t = (f[i] - lo) / span; t = t < 0 ? 0 : t > 1 ? 1 : t; t = Math.pow(t, 1.6); const v = Math.round(255 * Math.min(1, t * 1.15)); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  const lo = all[Math.floor(all.length * .01)];
+  frames = raw.map(f => { const sm = []; for (let i = 0; i < f.length; i += 17) sm.push(f[i]); sm.sort((a, b) => a - b);
+    const paper = sm[Math.floor(sm.length * .85)], span = Math.max(25, paper - lo);
+    const c = document.createElement('canvas'); c.width = c.height = OUT; const g = c.getContext('2d'), im = g.createImageData(OUT, OUT);
+    for (let i = 0; i < f.length; i++) { let t = (f[i] - lo) / span; t = t <= .45 ? 0 : t >= .78 ? 1 : (t - .45) / .33; t = t * t * (3 - 2 * t); const v = Math.round(255 * t); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     g.putImageData(im, 0, 0); return c; });
   drawFlat();
   lastGif = null; play();
@@ -339,10 +351,13 @@ async function makeGif() {
   datas.forEach(d => enc.writeFrame(applyPalette(d, pal), S, S, {palette: pal, delay, repeat: 0}));
   enc.finish(); lastGif = new Blob([enc.bytes()], {type: 'image/gif'}); return lastGif;
 }
+['sname', 'sblock'].forEach(k => { try { $(k).value = localStorage.getItem('gf-' + k) || ''; } catch (e) {} $(k).addEventListener('change', () => { try { localStorage.setItem('gf-' + k, $(k).value.trim()); } catch (e) {} }); });
+const who = () => [$('sblock').value ? 'Block ' + $('sblock').value : '', $('sname').value.trim()].filter(Boolean).join(' ');
+const needName = () => { if ($('sname').value.trim()) return false; $('saveMsg').innerHTML = '<span class="err">Type your name first (top of this box).</span>'; $('sname').focus(); return true; };
 const moveName = () => $('move').value === 'My own move' ? ($('own').value.trim() || 'My own move') : $('move').value;
-$('dl').onclick = async () => { try { const b = await makeGif(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${moveName()} flipbook ${new Date().toISOString().slice(0, 10)}.gif`; a.click(); } catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not make the GIF. Check your internet and try again.</span>'; } };
+$('dl').onclick = async () => { if (needName()) return; try { const b = await makeGif(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${who()} - ${moveName()} - ${new Date().toISOString().slice(0, 10)}.gif`.replace(/[\\/:*?"<>|]/g, ''); a.click(); } catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not make the GIF. Check your internet and try again.</span>'; } };
 $('save').onclick = async () => {
-  try { const b = await makeGif(); await db('put', {id: Date.now(), added: new Date().toISOString(), move: moveName(), note: ($('explain').value.trim() === 'To do my move, first I' ? '' : $('explain').value.trim()), gif: b});
+  try { const b = await makeGif(); await db('put', {id: Date.now(), added: new Date().toISOString(), move: moveName(), who: who(), note: ($('explain').value.trim() === 'To do my move, first I' ? '' : $('explain').value.trim()), gif: b});
     $('saveMsg').textContent = 'Saved. Open My progress to see it next to your other tries.'; }
   catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not save on this device. Download the GIF instead.</span>'; }
 };
