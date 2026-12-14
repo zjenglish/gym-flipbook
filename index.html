@@ -188,7 +188,7 @@ function placeGuide() {
   Object.assign($('camGuide').style, { left: guideBox.x / vw * 100 + '%', top: guideBox.y / vh * 100 + '%', width: gw / vw * 100 + '%', height: gh / vh * 100 + '%' });
 }
 function grabGuide(maxSide) {
-  const v = $('camVid'), m = .03, g = guideBox;
+  const v = $('camVid'), m = .03, g = guideBox || { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight };
   const x = Math.max(0, g.x - g.w * m), y = Math.max(0, g.y - g.h * m), w = Math.min(v.videoWidth - x, g.w * (1 + 2 * m)), h = Math.min(v.videoHeight - y, g.h * (1 + 2 * m));
   const sc = maxSide ? Math.min(1, maxSide / Math.max(w, h)) : 1, c = document.createElement('canvas');
   c.width = Math.round(w * sc); c.height = Math.round(h * sc); c.getContext('2d').drawImage(v, x, y, w, h, 0, 0, c.width, c.height); return c;
@@ -203,13 +203,13 @@ async function camShoot() {
 $('camBtn').onclick = async () => {
   try {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    const v = $('camVid'); v.srcObject = camStream; $('camBox').hidden = false; camHits = 0; setGuide(false);
+    const v = $('camVid'); guideBox = null; v.srcObject = camStream; $('camBox').hidden = false; camHits = 0; setGuide(false); v.play().catch(() => {});
     v.onloadedmetadata = () => { placeGuide(); clearInterval(camTimer);
-      camTimer = setInterval(() => { if (!guideBox) return; const gc = grabGuide(600), d = detect(gc), cw = gc.width, ch = gc.height, want = [[0, 0], [cw, 0], [cw, ch], [0, ch]]; const ok = !!d && d.every(([x, y], k) => Math.abs(x - want[k][0]) < cw * .4 && Math.abs(y - want[k][1]) < ch * .4); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 2) camShoot(); }, 400); };
+      camTimer = setInterval(() => { if (!guideBox) placeGuide(); if (!guideBox) return; const gc = grabGuide(600), d = detect(gc), cw = gc.width, ch = gc.height, want = [[0, 0], [cw, 0], [cw, ch], [0, ch]]; const ok = !!d && d.every(([x, y], k) => Math.abs(x - want[k][0]) < cw * .4 && Math.abs(y - want[k][1]) < ch * .4); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 2) camShoot(); }, 400); };
   } catch (e) { alertMsg('Could not open the camera. Allow camera access, or use Take or choose a photo.'); }
 };
 $('camStop').onclick = camOff;
-$('camSnap').onclick = () => { if (guideBox) camShoot(); };
+$('camSnap').onclick = () => { if (!guideBox) placeGuide(); if ($('camVid').videoWidth) camShoot(); else alertMsg('The camera is still starting. Wait a second and press Snap again.'); };
 window.addEventListener('resize', placeGuide);
 function alertMsg(m) { const p = document.createElement('p'); p.className = 'hint err'; p.textContent = m; $('camBox').before(p); setTimeout(() => p.remove(), 6000); }
 document.addEventListener('dragover', e => e.preventDefault());
