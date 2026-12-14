@@ -206,7 +206,11 @@ $('camBtn').onclick = async () => {
     const v = $('camVid'); guideBox = null; v.srcObject = camStream; $('camBox').hidden = false; camHits = 0; setGuide(false); v.play().catch(() => {});
     v.onloadedmetadata = () => { placeGuide(); clearInterval(camTimer);
       camTimer = setInterval(() => { if (!guideBox) placeGuide(); if (!guideBox) return; const gc = grabGuide(600), d = detect(gc), cw = gc.width, ch = gc.height, want = [[0, 0], [cw, 0], [cw, ch], [0, ch]]; const ok = !!d && d.every(([x, y], k) => Math.abs(x - want[k][0]) < cw * .4 && Math.abs(y - want[k][1]) < ch * .4); setGuide(ok); camHits = ok ? camHits + 1 : 0; if (camHits >= 2) camShoot(); }, 400); };
-  } catch (e) { alertMsg('Could not open the camera. Allow camera access, or use Take or choose a photo.'); }
+  } catch (e) { const n = e && e.name;
+    alertMsg(n === 'NotAllowedError' || n === 'SecurityError' ? 'Camera is blocked. Click the camera icon in the address bar and choose Allow, then reload. On a Mac also check System Settings, Privacy and Security, Camera. Or use Take or choose a photo.'
+      : n === 'NotReadableError' || n === 'AbortError' ? 'Another app is using the camera (Zoom, Meet, Photo Booth). Close it and try again, or use Take or choose a photo.'
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No camera found on this device. Use Take or choose a photo.'
+      : 'Could not open the camera (' + (n || 'unknown') + '). Use Take or choose a photo.'); }
 };
 $('camStop').onclick = camOff;
 $('camSnap').onclick = () => { if (!guideBox) placeGuide(); if ($('camVid').videoWidth) camShoot(); else alertMsg('The camera is still starting. Wait a second and press Snap again.'); };
