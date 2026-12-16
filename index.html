@@ -323,14 +323,15 @@ function clean() {
   if (!rawFrames) return;
   // Divide out the shadow, then keep the drawing's own darkness: only paper near white is cleared.
   // The darkest ink on the sheet becomes black, so light pencil and marker both stay visible.
-  const k = +$('shade').value / 100, white = .9 + .06 * k;
+  const k = +$('shade').value / 100, white = .95 + .04 * k;
   const ratios = rawFrames.map(f => { const bg = paperMap(f, OUT, 12, 0), r = new Float32Array(f.length);
     for (let i = 0; i < f.length; i++) r[i] = Math.min(1, f[i] / Math.max(20, bg[i])); return r; });
-  const sm = []; ratios.forEach(r => { for (let i = 0; i < r.length; i += 23) sm.push(r[i]); }); sm.sort((a, b) => a - b);
-  const lo = Math.min(white - .2, sm[Math.floor(sm.length * .005)]);
+  // Black point = the middle of the drawn lines (not the single darkest speck), so the whole line comes out solid black.
+  const ink = []; ratios.forEach(r => { for (let i = 0; i < r.length; i += 3) if (r[i] < white - .12) ink.push(r[i]); }); ink.sort((a, b) => a - b);
+  const lo = ink.length > 200 ? Math.min(white - .25, ink[Math.floor(ink.length * .6)]) : white - .35;
   frames = ratios.map(r => {
     const c = document.createElement('canvas'); c.width = c.height = OUT; const g = c.getContext('2d'), im = g.createImageData(OUT, OUT);
-    for (let i = 0; i < r.length; i++) { let t = (r[i] - lo) / (white - lo); t = t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(t, 1.8); const v = Math.round(255 * t); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    for (let i = 0; i < r.length; i++) { let t = (r[i] - lo) / (white - lo); t = t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(t, 2.2); const v = Math.round(255 * t); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     g.putImageData(im, 0, 0); return c; });
   drawFlat();
   lastGif = null; play();
