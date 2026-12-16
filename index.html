@@ -76,7 +76,7 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
     <h2><span class="n">1</span>Who are you?</h2>
     <div class="who"><div><label for="sname">My name</label><input type="text" id="sname" maxlength="40" autocomplete="name" placeholder="First and last name"></div>
       <div><label for="sblock">Block</label><select id="sblock"><option value="">Pick</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div></div>
-    <p class="hint" style="margin:6px 0 0">Your name goes on your GIF file so Mr. English knows it is yours. It stays on this device.</p>
+    <p class="hint" style="margin:6px 0 0">Your name and block go with your flipbook to the class gallery so Mr. English knows it is yours. Only you and Mr. English can see it (BPS sign-in).</p>
   </section>
 
   <section class="step">
@@ -91,13 +91,14 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
     <div class="btns"><label class="btn" style="margin:0">Take or choose a photo<input type="file" id="file" accept="image/*" capture="environment" hidden></label><button class="btn alt" id="camBtn" type="button">Use this computer's camera</button></div>
     <div id="camBox" hidden style="margin-top:12px"><div id="camWrap" style="position:relative;width:100%;max-width:640px"><video id="camVid" autoplay playsinline muted style="display:block;width:100%;border-radius:10px;background:#000"></video><div id="camShade" style="position:absolute;inset:0;border-radius:10px;pointer-events:none"></div><div id="camGuide" style="position:absolute;border:4px dashed #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none"></div><div id="camTip" style="position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 3px #000">Put the 4 black squares in the 4 corners of the box</div></div><div class="btns"><button class="btn" id="camSnap" type="button">Snap</button><button class="btn alt" id="camStop" type="button">Cancel</button></div><p class="hint">Hold the sheet flat. Line up the 4 black squares with the 4 corners of the box. When the box turns green, hold still: it snaps by itself.</p></div>
     <p class="hint">On a laptop you can also drag a photo (from Photo Booth or Photos) onto this page.</p>
-    <p class="hint">Your photo stays on this device. Nothing is uploaded.</p>
+    <p class="hint">Your photo stays on this device. Only the finished GIF goes to the class gallery, when you press Save.</p>
   </section>
 
   <section class="step" id="s3" hidden>
     <h2><span class="n">4</span>Your 8 boxes</h2>
     <p style="margin:0" id="detMsg"></p>
     <canvas id="flat" width="600" height="600" style="display:block;width:100%;max-width:440px;margin:10px 0;border-radius:10px;background:#fff;border:1px solid var(--line)"></canvas>
+    <label for="shade" style="font-weight:700">Shadows: <span class="hint" style="display:inline;margin:0">slide left if gray patches stay, right if your lines fade</span></label><input type="range" id="shade" min="-100" max="100" value="0" style="width:100%;max-width:440px">
     <details id="fixBox"><summary style="cursor:pointer;font-weight:700;margin:6px 0">Boxes look wrong? Fix the corners</summary>
     <p class="hint">Drag each circle onto a black corner square.</p>
     <div id="photoBox"><canvas id="photo"></canvas></div></details>
@@ -117,8 +118,8 @@ footer{color:var(--soft);font-size:13px;margin-top:30px;border-top:1px solid var
           <label><input type="checkbox"> Feet stay on the gray line</label>
           <label><input type="checkbox"> Each frame changes a little</label></div>
         <label for="explain">Explain your move</label><textarea id="explain">To do my move, first I </textarea>
-        <div class="btns"><button class="btn" id="save">Save to my progress</button><button class="btn alt" id="dl">Download GIF</button></div>
-        <p class="hint" id="saveMsg">Turn in the GIF on Google Classroom, too.</p>
+        <div class="btns"><button class="btn" id="save">Save to class gallery</button><button class="btn alt" id="dl">Download GIF</button></div>
+        <p class="hint" id="saveMsg">A small window opens and saves it. Sign in with your BPS Google account if it asks.</p>
       </div>
     </div>
   </section>
@@ -299,15 +300,31 @@ function rebuild() {
     }
     return out;
   });
-  // 12/9: ink level from all frames; paper level per frame (shadows differ box to box). Anything much lighter
-  // than marker ink (show-through from the back of the sheet, faint guide lines, shadows) becomes pure white,
-  // so the loop shows only the drawing and the paper does not flicker.
-  const all = []; raw.forEach(f => { for (let i = 0; i < f.length; i += 37) all.push(f[i]); }); all.sort((a, b) => a - b);
-  const lo = all[Math.floor(all.length * .01)];
-  frames = raw.map(f => { const sm = []; for (let i = 0; i < f.length; i += 17) sm.push(f[i]); sm.sort((a, b) => a - b);
-    const paper = sm[Math.floor(sm.length * .85)], span = Math.max(25, paper - lo);
+  rawFrames = raw; clean();
+}
+/* 12/16 shadow fix: estimate the paper brightness at every pixel (brightest nearby value, then smoothed), and
+   divide by it. A shadow darkens paper and ink together, so the ratio stays the same: shadows turn white and
+   only the marker lines stay dark. The Shadows slider moves the cut-off if lines fade or gray patches remain. */
+let rawFrames = null;
+function paperMap(f, n, R, B) {
+  // Closing (brightest nearby, then darkest nearby) erases marker lines thinner than R but keeps the shape and
+  // sharp edges of a shadow, so the shadow divides out cleanly. Then a light blur.
+  const pass = (src, horiz, r, op) => { const out = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let m = op === 'max' ? 0 : 1e9, s = 0, c = 0;
+      for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) { const v = horiz ? src[j * n + k] : src[k * n + j];
+        if (op === 'max') m = Math.max(m, v); else if (op === 'min') m = Math.min(m, v); else { s += v; c++; } }
+      out[horiz ? j * n + i : i * n + j] = op === 'avg' ? s / c : m; }
+    return out; };
+  let a = pass(pass(f, true, R, 'max'), false, R, 'max');
+  a = pass(pass(a, true, R, 'min'), false, R, 'min');
+  return pass(pass(a, true, B, 'avg'), false, B, 'avg');
+}
+function clean() {
+  if (!rawFrames) return;
+  const k = +$('shade').value / 100, lo = .5 + .2 * k, hi = .7 + .2 * k;
+  frames = rawFrames.map(f => { const bg = paperMap(f, OUT, 12, 2);
     const c = document.createElement('canvas'); c.width = c.height = OUT; const g = c.getContext('2d'), im = g.createImageData(OUT, OUT);
-    for (let i = 0; i < f.length; i++) { let t = (f[i] - lo) / span; t = t <= .45 ? 0 : t >= .78 ? 1 : (t - .45) / .33; t = t * t * (3 - 2 * t); const v = Math.round(255 * t); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    for (let i = 0; i < f.length; i++) { let t = Math.min(1, f[i] / Math.max(20, bg[i])); t = t <= lo ? 0 : t >= hi ? 1 : (t - lo) / (hi - lo); t = t * t * (3 - 2 * t); const v = Math.round(255 * t); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     g.putImageData(im, 0, 0); return c; });
   drawFlat();
   lastGif = null; play();
@@ -357,14 +374,47 @@ async function makeGif() {
 }
 ['sname', 'sblock'].forEach(k => { try { $(k).value = localStorage.getItem('gf-' + k) || ''; } catch (e) {} $(k).addEventListener('change', () => { try { localStorage.setItem('gf-' + k, $(k).value.trim()); } catch (e) {} }); });
 const who = () => [$('sblock').value ? 'Block ' + $('sblock').value : '', $('sname').value.trim()].filter(Boolean).join(' ');
-const needName = () => { if ($('sname').value.trim()) return false; $('saveMsg').innerHTML = '<span class="err">Type your name first (top of this box).</span>'; $('sname').focus(); return true; };
+const needName = () => { if ($('sname').value.trim()) return false; $('saveMsg').innerHTML = '<span class="err">Type your name first (step 1 at the top).</span>'; $('sname').scrollIntoView({block: 'center'}); $('sname').focus(); return true; };
+const needBlock = () => { if ($('sblock').value) return false; $('saveMsg').innerHTML = '<span class="err">Pick your block first (step 1 at the top).</span>'; $('sblock').scrollIntoView({block: 'center'}); $('sblock').focus(); return true; };
 const moveName = () => $('move').value === 'My own move' ? ($('own').value.trim() || 'My own move') : $('move').value;
 $('dl').onclick = async () => { if (needName()) return; try { const b = await makeGif(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${who()} - ${moveName()} - ${new Date().toISOString().slice(0, 10)}.gif`.replace(/[\\/:*?"<>|]/g, ''); a.click(); } catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not make the GIF. Check your internet and try again.</span>'; } };
-$('save').onclick = async () => {
-  try { const b = await makeGif(); await db('put', {id: Date.now(), added: new Date().toISOString(), move: moveName(), who: who(), note: ($('explain').value.trim() === 'To do my move, first I' ? '' : $('explain').value.trim()), gif: b});
-    $('saveMsg').textContent = 'Saved. Open My progress to see it next to your other tries.'; }
-  catch (e) { $('saveMsg').innerHTML = '<span class="err">Could not save on this device. Download the GIF instead.</span>'; }
+$('shade').addEventListener('input', () => { clearTimeout(window.shT); window.shT = setTimeout(clean, 120); });
+/* Save: keep a copy on this device, then send it to the class gallery (Mr. English's BPS Apps Script). */
+const GALLERY = 'GALLERY_URL';
+const SAVE_ORIGIN = 'https://script.google.com';
+const say = (m, bad) => { $('saveMsg').innerHTML = bad ? `<span class="err">${m}</span>` : m; };
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+let saving = false;
+if (!/^https:\/\/script\.google\.com\//.test(GALLERY)) { $('save').textContent = 'Save to my progress'; $('saveMsg').textContent = 'Saves on this device. Download the GIF to turn it in on Google Classroom.'; }
+$('save').onclick = () => {
+  if (saving || needName() || needBlock()) return;
+  const note = $('explain').value.trim() === 'To do my move, first I' ? '' : $('explain').value.trim();
+  const useGallery = /^https:\/\/script\.google\.com\//.test(GALLERY);
+  // Open the window right away, inside the click, so the browser does not block it.
+  const win = useGallery ? window.open(GALLERY + (GALLERY.includes('?') ? '&' : '?') + 'add=1', 'gfsave', 'width=480,height=640') : null;
+  if (useGallery && !win) { say('Your browser blocked the save window. Allow pop-ups for this site, then press Save again.', true); return; }
+  saving = true; $('save').disabled = true; say('Saving...');
+  (async () => {
+    let gif;
+    try { gif = await makeGif(); } catch (e) { if (win) win.close(); done(); return say('Could not make the GIF. Check your internet and try again.', true); }
+    try { await db('put', {id: Date.now(), added: new Date().toISOString(), move: moveName(), who: who(), note, gif}); } catch (e) {}
+    if (!useGallery) { done(); return say('Saved on this device. Open My progress to see it next to your other tries.'); }
+    const o = {name: $('sname').value.trim(), block: 'Block ' + $('sblock').value, move: moveName(), note, mime: 'image/gif', data: await b64(gif)};
+    let sent = false;
+    const timer = setTimeout(() => { if (!sent) fail('The save window did not answer. Sign in with your BPS Google account in that window, then press Save again.'); else fail('Saving took too long. Press Save again.'); }, 90000);
+    const onMsg = ev => {
+      if (!/\.googleusercontent\.com$/.test(ev.origin) && ev.origin !== SAVE_ORIGIN) return;
+      const d = ev.data || {};
+      if (d.type === 'gf-ready' && !sent) { sent = true; ev.source.postMessage({type: 'gf-gif', o}, ev.origin); }
+      else if (d.type === 'gf-done') { finish(); say(`Saved to the class gallery, ${esc(d.name)}. Mr. English can see it now.`); setTimeout(() => { try { win.close(); } catch (e) {} }, 2500); }
+      else if (d.type === 'gf-error') fail('Not saved: ' + esc(d.message));
+    };
+    const finish = () => { clearTimeout(timer); window.removeEventListener('message', onMsg); done(); };
+    const fail = m => { finish(); say(m + ' It is still saved on this device, and you can press Download GIF.', true); };
+    window.addEventListener('message', onMsg);
+  })();
 };
+function done() { saving = false; $('save').disabled = false; }
 
 /* ---------- my progress (IndexedDB, this device) ---------- */
 function db(op, val) {
@@ -377,7 +427,7 @@ function db(op, val) {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 async function drawMine() {
   let items = []; try { items = await db('all'); } catch (e) {}
-  if (!items.length) { $('mine').innerHTML = '<p class="empty">No flipbooks saved on this device yet. Make one, then press Save to my progress.</p>'; return; }
+  if (!items.length) { $('mine').innerHTML = '<p class="empty">No flipbooks saved on this device yet. Make one, then press Save to class gallery.</p>'; return; }
   const by = {}; items.forEach(it => (by[it.move] = by[it.move] || []).push(it));
   const day = iso => new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
   const fig = (it, lab) => { const u = URL.createObjectURL(it.gif); return `<figure><img alt="${esc(it.move)} flipbook" src="${u}"><figcaption><b>${esc(lab || day(it.added))}</b><span>${lab ? esc(day(it.added)) : ''}</span>${it.note ? `<br><span>${esc(it.note)}</span>` : ''}<br><a class="lnk" href="${u}" download="${esc(it.move)} ${it.added.slice(0, 10)}.gif">Download</a><button class="lnk del" data-del="${it.id}">Remove</button></figcaption></figure>`; };
